@@ -1,0 +1,43 @@
+﻿@{
+    ViewData["Title"] = "Session Management";
+}
+
+<div class="container mt-5">
+    <div class="card shadow-sm p-4 mx-auto" style="max-width: 500px;">
+
+        <h2 class="text-center text-success mb-4">Session Management</h2>
+
+        @if (ViewBag.CustomerName != null)
+        {
+            <div class="alert alert-success text-center">
+                Welcome, <strong>@ViewBag.CustomerName</strong>!
+                <br />
+                Your name is saved in Session.
+            </div>
+
+            <form asp-controller="Session" asp-action="Clear" method="post">
+                <button type="submit" class="btn btn-danger w-100">
+                    Clear Session
+                </button>
+            </form>
+        }
+        else
+        {
+            <form asp-controller="Session" asp-action="Save" method="post">
+                <div class="mb-3">
+                    <label class="form-label">Enter Customer Name</label>
+                    <input type="text"
+                           name="customerName"
+                           class="form-control"
+                           placeholder="Enter your name"
+                           required />
+                </div>
+
+                <button type="submit" class="btn btn-success w-100">
+                    Save in Session
+                </button>
+            </form>
+        }
+
+    </div>
+</div>

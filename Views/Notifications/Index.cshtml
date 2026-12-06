@@ -1,0 +1,185 @@
+﻿@{
+    ViewData["Title"] = "Notifications";
+}
+
+<div class="container mt-5 mb-5">
+
+    <div class="card shadow-sm p-4 mx-auto" style="max-width: 650px;">
+
+        <h2 class="text-center text-success mb-4">
+            SignalR Notifications
+        </h2>
+
+        <div class="mb-3">
+            <label class="form-label">Enter Notification Message</label>
+
+            <input type="text"
+                   id="messageInput"
+                   class="form-control"
+                   placeholder="Write notification..."
+                   maxlength="250" />
+        </div>
+
+        <button id="sendButton"
+                class="btn btn-success w-100"
+                disabled>
+            Send Notification
+        </button>
+
+        <hr />
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Received Notifications</h5>
+
+            <button id="clearButton"
+                    class="btn btn-outline-danger btn-sm">
+                Clear All
+            </button>
+        </div>
+
+        <ul id="notificationList" class="list-group"></ul>
+
+        <div id="connectionStatus"
+             class="text-muted mt-3 text-center">
+            Connecting to SignalR...
+        </div>
+
+    </div>
+</div>
+
+<script src="@Url.Content("~/lib/microsoft/signalr/dist/browser/signalr.js")"></script>
+
+<script>
+
+    const status = document.getElementById("connectionStatus");
+    const sendButton = document.getElementById("sendButton");
+    const messageInput = document.getElementById("messageInput");
+    const notificationList = document.getElementById("notificationList");
+    const clearButton = document.getElementById("clearButton");
+
+    if (typeof signalR === "undefined") {
+
+        status.innerText = "Error: SignalR JavaScript library not loaded.";
+        status.className = "text-danger mt-3 text-center";
+
+        throw new Error("SignalR library not loaded.");
+    }
+
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/notificationHub")
+        .withAutomaticReconnect()
+        .build();
+
+    connection.on("ReceiveNotification", function (message) {
+
+        const li = document.createElement("li");
+
+        li.className = "list-group-item d-flex justify-content-between align-items-center";
+
+        const messageText = document.createElement("span");
+        messageText.textContent = message;
+
+        const time = document.createElement("small");
+        time.className = "text-muted ms-2";
+        time.textContent = new Date().toLocaleTimeString();
+
+        li.appendChild(messageText);
+        li.appendChild(time);
+
+        notificationList.prepend(li);
+    });
+
+    connection.onreconnecting(function () {
+
+        status.innerText = "Reconnecting to SignalR...";
+        status.className = "text-warning mt-3 text-center";
+
+        sendButton.disabled = true;
+    });
+
+    connection.onreconnected(function () {
+
+        status.innerText = "Connected to SignalR successfully!";
+        status.className = "text-success mt-3 text-center";
+
+        sendButton.disabled = false;
+    });
+
+    connection.onclose(function () {
+
+        status.innerText = "Connection closed. Refresh the page.";
+        status.className = "text-danger mt-3 text-center";
+
+        sendButton.disabled = true;
+    });
+
+    async function startSignalR() {
+
+        try {
+
+            await connection.start();
+
+            status.innerText = "Connected to SignalR successfully!";
+            status.className = "text-success mt-3 text-center";
+
+            sendButton.disabled = false;
+
+        }
+        catch (error) {
+
+            status.innerText = "Connection failed: " + error.message;
+            status.className = "text-danger mt-3 text-center";
+
+            console.error("SignalR Error:", error);
+
+            setTimeout(startSignalR, 5000);
+        }
+    }
+
+    sendButton.addEventListener("click", async function () {
+
+        const message = messageInput.value.trim();
+
+        if (message === "") {
+            alert("Please enter a notification message.");
+            return;
+        }
+
+        try {
+
+            sendButton.disabled = true;
+
+            await connection.invoke("SendNotification", message);
+
+            messageInput.value = "";
+            messageInput.focus();
+
+        }
+        catch (error) {
+
+            status.innerText = "Failed to send: " + error.message;
+
+        }
+        finally {
+
+            sendButton.disabled =
+                connection.state !== signalR.HubConnectionState.Connected;
+        }
+    });
+
+    messageInput.addEventListener("keypress", function (event) {
+
+        if (event.key === "Enter" && !sendButton.disabled) {
+            sendButton.click();
+        }
+    });
+
+    clearButton.addEventListener("click", function () {
+
+        notificationList.innerHTML = "";
+
+    });
+
+    startSignalR();
+
+</script>
